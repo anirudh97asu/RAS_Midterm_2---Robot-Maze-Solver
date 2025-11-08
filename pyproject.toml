@@ -1,0 +1,22 @@
+[project]
+name = "ras"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "dotenv>=0.9.9",
+    "google-generativeai>=0.8.5",
+    "imutils>=0.5.4",
+    "matplotlib>=3.10.7",
+    "opencv-python>=4.12.0.88",
+    "pillow>=12.0.0",
+    "pydobot2>=0.1.0",
+    "scikit-image>=0.25.2",
+    "transformers>=4.57.1",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.1.0",
+]
