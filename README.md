@@ -1,343 +1,288 @@
-# Robotic Maze Solver System
+# Robotic Maze Solver with Dobot Arm
 
-A comprehensive robotic system that uses computer vision, AI-powered maze analysis, and robotic arm control to autonomously solve physical mazes. The system captures maze images, extracts maze structure, plans optimal paths, and executes the solution using a Dobot robotic arm.
+An autonomous system that detects, solves, and physically navigates mazes using a Dobot robotic arm and computer vision.
 
-## System Overview
+## Overview
 
-This project integrates multiple technologies to create an end-to-end maze-solving robot:
-
-- **Computer Vision**: Captures and processes maze images from camera feed
-- **AI-Powered Analysis**: Uses Gemini Vision API to identify start/end positions
-- **Maze Extraction**: Employs GroundingDINO and SAM2 for precise maze detection and segmentation
-- **Path Planning**: Implements A* search algorithm for optimal pathfinding
-- **Robot Control**: Controls Dobot robotic arm to physically trace the solution path
-
-## Features
-
-- **Automated Maze Detection**: Detects maze grids and colored circle markers (red/green) automatically
-- **Perspective Correction**: Handles rotated and skewed maze images with automatic alignment
-- **Intelligent Path Planning**: Generates axis-aligned paths optimized for robotic execution
-- **Real-time Camera Integration**: Captures maze images directly from connected camera
-- **Homography Transformation**: Converts pixel coordinates to robot workspace coordinates
-- **Flexible Start/End Selection**: User-selectable maze entry and exit points
+This project combines computer vision, path planning, and robotic control to:
+1. Capture a maze image from a camera
+2. Extract the maze structure and identify start/end points (colored circles)
+3. Compute an optimal path using A* search
+4. Transform pixel coordinates to real-world robot coordinates via homography
+5. Command the Dobot arm to physically trace the solution path
 
 ## System Architecture
 
+```
+Camera Feed → Maze Detection → Path Planning → Homography → Robot Control
+```
+
 ### Core Components
 
-1. **Main Orchestrator** (`main.py`)
-   - Coordinates the entire pipeline
-   - Manages Dobot robot connection and movement
-   - Handles user input and workflow control
+#### 1. **Vision & Detection** (`maze_extraction.py`)
+- **Grounding DINO**: Zero-shot object detection for maze grid and colored circles
+- **SAM (Segment Anything Model)**: Precise maze segmentation
+- **Perspective Transform**: Corrects rotation and extracts axis-aligned maze region
+- Handles both rotated and axis-aligned mazes automatically
 
-2. **Maze Extraction Module** (`maze_extraction.py`)
-   - Uses GroundingDINO for object detection
-   - Applies SAM2 (Segment Anything Model) for precise segmentation
-   - Performs perspective transformation and rotation correction
-   - Extracts and transforms colored circle bounding boxes
+#### 2. **AI Agent** (`gemini_agent.py`)
+- Uses Google Gemini 2.5 Flash vision model
+- Identifies colored circles (Red/Green) as start/end markers
+- Returns structured JSON mapping of circle positions to colors
 
-3. **Camera Module** (`opencv_module.opencam`)
-   - Captures images from specified camera index
-   - Stores frames for processing
+#### 3. **Path Planning** (`solve_maze.py`)
+- A* search algorithm for optimal pathfinding
+- Generates axis-aligned waypoints (horizontal/vertical movement only)
+- Avoids obstacles and finds shortest valid path
 
-4. **AI Agent** (`agentic_module.gemini_agent`)
-   - Interfaces with Gemini Vision API
-   - Identifies start/end positions based on colored circles
+#### 4. **Coordinate Transformation** (`homography_dobot.py`, `homography_standalone.py`)
+- **ChArUco Board Calibration**: Uses 5×8 ChArUco pattern for accurate calibration
+- **Homography Matrix**: Maps image pixels → robot workspace coordinates
+- Cached calibration for efficiency (stored as `homography_matrix.pkl`)
 
-5. **Path Planning** (`path_planning.solve_maze`)
-   - Implements A* search algorithm
-   - Generates optimal maze solution paths
+#### 5. **Robot Control** (`run_maze_simulation_final.py`)
+- Dobot arm interface via PyDobot
+- Smooth trajectory execution with velocity/acceleration control
+- Safety features (home position, Z-travel height)
 
-6. **Robot Control** (`dobot_movement`)
-   - Manages Dobot robotic arm communication
-   - Performs homography transformations
-   - Executes path trajectories
-
-## Technical Specifications
-
-### Hardware Requirements
-
-- **Robot**: Dobot Magician robotic arm
-- **Camera**: USB camera (configurable index)
-- **Connection**: Serial port `/dev/ttyACM0` (configurable)
-
-### Software Dependencies
-
-```
-- opencv-python (cv2)
-- numpy
-- torch
-- ultralytics (SAM)
-- transformers (GroundingDINO)
-- pydobot
-- pyserial
-- Google Gemini API
-```
-
-### Robot Configuration
-
-**Home Position**:
-- X: 224.62 mm
-- Y: -11.58 mm
-- Z: 88.30 mm
-- R: 2.95°
-
-**Camera Position**:
-- X: 230.38 mm
-- Y: -10.10 mm
-- Z: 40.20 mm
-- R: -5.67°
-
-**Working Parameters**:
-- Velocity: 120.0 mm/s
-- Acceleration: 120.0 mm/s²
-- Working Z-height: -25.0 mm
+#### 6. **Camera Interface** (`opencam.py`)
+- Live camera feed capture (640×480 resolution)
+- Optional robot field positioning for consistent viewpoint
+- Debug mode for manual capture with preview
 
 ## Installation
 
-1. Clone the repository and install dependencies:
+### Dependencies
+
 ```bash
-pip install opencv-python numpy torch ultralytics transformers pyserial
+pip install opencv-python numpy torch transformers ultralytics
+pip install google-generativeai pillow pyserial pydobot python-dotenv
 ```
 
-2. Download required models:
-   - SAM2 model: `sam2_b.pt` (place in `models/` directory)
-   - GroundingDINO: Automatically loaded from HuggingFace
+### Hardware Requirements
+- Dobot Magician robotic arm
+- USB camera (webcam)
+- ChArUco calibration board (5×8, 30mm squares, 24mm markers)
 
-3. Configure Dobot connection:
-   - Update `DOBOT_PORT` in `main.py` if needed
-   - Ensure proper serial permissions
+### Environment Setup
 
-4. Set up Gemini API credentials:
-   - Configure API key in `agentic_module/gemini_agent.py`
+Create a `.env` file:
+```
+GEMINI_API_KEY=your_gemini_api_key_here
+```
 
 ## Usage
 
-### Basic Operation
+### Quick Start
 
-Run the main simulation:
+```bash
+python run_maze_simulation_final.py
+```
+
+**Interactive Prompts:**
+1. Choose start/end points: `1` (Green→Red) or `2` (Red→Green)
+2. System captures image, detects maze, solves path, and moves robot
+
+### Camera Calibration
+
+First-time setup requires ChArUco board calibration:
+
+```bash
+# 1. Capture calibration image
+python opencam.py --camera_index 0 --robot_field --debug
+
+# 2. Verify ChArUco detection
+python charuco_markers.py
+
+# 3. Compute homography
+python homography_standalone.py
+```
+
+This creates `homography_matrix.pkl` for pixel→robot coordinate mapping.
+
+### Manual Camera Capture
+
+```bash
+# With robot positioning
+python opencam.py --camera_index 0 --robot_field --debug
+
+# Static capture
+python opencam.py --camera_index 0
+```
+
+### Testing Components
+
+```bash
+# Test Dobot connection
+python pydobot_port.py
+
+# Test maze detection
+python maze_extraction.py
+
+# Test Gemini vision API
+python gemini_agent.py
+```
+
+## Configuration
+
+### Robot Parameters (`run_maze_simulation_final.py`)
 
 ```python
-python main.py
-```
+HOME_X = 224.62          # Home position (mm)
+HOME_Y = -5.0
+HOME_Z = 140.0
+HOME_R = 2.95            # Rotation (degrees)
 
-The system will prompt:
-```
-What is the grid starting and ending points that you want to choose? 
-1 for Green and 2 for Red:
-```
-
-**Input Options**:
-- `1`: Start at Green circle, end at Red circle
-- `2`: Start at Red circle, end at Green circle
-
-### Advanced Configuration
-
-Customize the run parameters:
-
-```python
-run_simulation(
-    home_position=True,   # Move robot to home before starting
-    camera_feed=True,     # Capture from camera (False to use static image)
-    camera_index=2        # Camera device index
-)
-```
-
-### Static Image Processing
-
-To process a pre-captured image, set `camera_feed=False` and update the image path:
-
-```python
-image_path = "/path/to/your/maze/image.png"
-```
-
-## Processing Pipeline
-
-### 1. Image Acquisition
-- Robot moves to camera position
-- Captures maze image
-- Returns to home position
-
-### 2. Maze Detection
-- GroundingDINO detects maze grid and colored circles
-- SAM2 segments the maze region
-- Extracts precise bounding boxes
-
-### 3. Perspective Correction
-- Detects if maze requires rotation (threshold: 5°)
-- Applies perspective transformation for rotated mazes
-- Uses simple cropping for axis-aligned mazes
-- Transforms circle bounding boxes to corrected coordinates
-
-### 4. Start/End Identification
-- Gemini Vision API analyzes the warped maze
-- Matches each colored circle to its bounding box
-- Returns JSON mapping: `{"Red": "Bbox_1", "Green": "Bbox_2"}`
-
-### 5. Path Planning
-- A* algorithm computes optimal path from start to end
-- Generates pixel coordinates for entire path
-- Applies 10-pixel delta from circle centers for safety
-
-### 6. Path Optimization
-- Creates axis-aligned keypoints (step size: 30 pixels)
-- Forces horizontal/vertical movements only (no diagonals)
-- Ensures smooth robot motion
-
-### 7. Coordinate Transformation
-- Converts pixel path back to original image space
-- Applies inverse perspective transformation
-- Adjusts for crop offsets
-
-### 8. Homography Mapping
-- Transforms image coordinates to robot workspace
-- Generates robot trajectory points
-
-### 9. Robot Execution
-- Moves Dobot through calculated waypoints
-- Traces complete maze solution
-- Returns to home position
-
-## Maze Extraction Details
-
-### Detection Models
-
-**GroundingDINO**:
-- Model: `IDEA-Research/grounding-dino-tiny`
-- Detection threshold: 0.25
-- Text threshold: 0.2
-- Prompts: "maze grid detection", "circles coloured"
-
-**SAM2**:
-- Model: `sam2_b.pt`
-- Provides pixel-perfect segmentation masks
-- Handles complex maze boundaries
-
-### Transformation Logic
-
-**Rotation Detection**:
-```python
-ROTATION_THRESHOLD = 5.0°  # Degrees
-needs_rotation = not (abs(angle) < 5.0 or abs(angle + 90) < 5.0)
-```
-
-**No Rotation Path**:
-- Uses `cv2.boundingRect()` for axis-aligned crop
-- Simple translation transformation: `(x - x_offset, y - y_offset)`
-
-**Rotation Path**:
-- Orders corner points: [top-left, top-right, bottom-right, bottom-left]
-- Computes perspective transform matrix
-- Applies `cv2.warpPerspective()`
-- Transforms all circle bounding boxes accordingly
-
-### Bounding Box Validation
-
-Circles are validated to ensure they're inside the maze mask:
-```python
-def is_box_inside_mask(bbox, mask):
-    mask_region = mask[y1:y2, x1:x2]
-    return np.all(mask_region)
-```
-
-## Path Planning Details
-
-### Axis-Aligned Keypoint Generation
-
-The system creates robot-friendly paths by:
-1. Sampling at 30-pixel intervals
-2. Moving in dominant direction first (horizontal or vertical)
-3. Adding intermediate points for direction changes
-4. Ensuring the final point matches the end coordinate
-
-### Visualization
-
-Paths are visualized with:
-- **Blue circles**: Keypoint markers
-- **Red lines**: Path segments
-- Output saved to: `maze_solved_path_overlayed_original.png`
-
-## Output Files
-
-- `maze.png`: Warped and corrected maze image
-- `bboxes_drawn.png`: Maze with detected circle bounding boxes
-- `maze_solved_path_overlayed_original.png`: Original image with solution path
-- `maze_extraction.pkl`: Serialized extraction results
-
-## Error Handling
-
-- **Robot Connection**: Graceful fallback if Dobot connection fails
-- **Wait Mechanism**: Ensures command completion before next movement
-- **GPU Memory**: Automatic CUDA cache clearing after model inference
-- **Missing Contours**: Validates mask extraction success
-
-## Customization
-
-### Adjust Detection Sensitivity
-
-In `MazeExtraction.__init__()`:
-```python
-self.threshold = 0.25        # Object detection confidence
-self.text_threshold = 0.2    # Text matching confidence
-```
-
-### Modify Path Smoothing
-
-In `create_axis_aligned_keypoints()`:
-```python
-step_size = 30  # Increase for fewer keypoints, decrease for finer control
-```
-
-### Change Robot Speed
-
-In `main.py`:
-```python
-NORMAL_VELOCITY = 120.0      # mm/s
+Z_WORK = -35.0           # Working height (mm)
+NORMAL_VELOCITY = 120.0  # mm/s
 NORMAL_ACCELERATION = 120.0  # mm/s²
 ```
 
+### Detection Thresholds (`maze_extraction.py`)
+
+```python
+threshold = 0.25         # Grounding DINO confidence
+text_threshold = 0.2     # Text matching threshold
+```
+
+### Path Planning (`solve_maze.py`)
+
+```python
+step_size = 15           # Keypoint sampling interval (pixels)
+```
+
+## Output Files
+
+| File | Description |
+|------|-------------|
+| `maze.png` | Extracted and warped maze image |
+| `bboxes_drawn.png` | Maze with detected circle bounding boxes |
+| `maze_solved_path_overlayed_original.png` | Solution path on original image |
+| `maze_solved_with_robot_coords.png` | Path with robot coordinates annotated |
+| `maze_extraction.pkl` | Serialized detection results |
+| `homography_matrix.pkl` | Cached calibration matrix |
+| `robot_pts.txt` | Robot waypoint coordinates |
+
+## Algorithm Details
+
+### Maze Detection Pipeline
+
+1. **Object Detection**: Grounding DINO locates "maze grid" and "colored circles"
+2. **Segmentation**: SAM generates precise mask of maze region
+3. **Rotation Correction**: 
+   - Computes minimum area rectangle
+   - Applies perspective transform if rotation > 5°
+   - Otherwise uses simple crop (faster)
+4. **Circle Mapping**: Transforms circle bounding boxes to warped coordinates
+
+### Path Planning
+
+1. **Grid Construction**: Converts image to binary occupancy grid
+2. **A\* Search**: Finds optimal path avoiding obstacles
+3. **Waypoint Sampling**: Reduces dense pixel path to keypoints
+4. **Axis-Alignment**: Forces horizontal/vertical robot movements only
+
+### Coordinate Transformation
+
+```
+Pixel Coords (y,x) → Swap to (x,y) → Apply Homography → Robot Coords (X,Y)
+```
+
+**ChArUco Corners Used:**
+- ID 3 (Top-Left)
+- ID 27 (Top-Right)  
+- ID 24 (Bottom-Right)
+- ID 0 (Bottom-Left)
+
+Mapped to manually measured Dobot workspace coordinates.
+
 ## Troubleshooting
 
-**Issue**: Robot doesn't move
-- Check serial port connection (`DOBOT_PORT`)
-- Verify robot is powered and initialized
-- Ensure proper USB permissions
+### Dobot Connection Issues
 
-**Issue**: Poor maze detection
-- Improve lighting conditions
-- Ensure maze has clear borders
-- Adjust detection thresholds
+```bash
+# Check permissions
+sudo chmod 666 /dev/ttyACM0
 
-**Issue**: Incorrect start/end identification
-- Verify colored circles are clearly visible
-- Check circle colors are distinctly red and green
-- Examine Gemini API response in console
+# Add user to dialout group
+sudo usermod -a -G dialout $USER
+# Then logout and login again
 
-**Issue**: Path goes outside maze
-- Verify mask extraction quality (`bboxes_drawn.png`)
-- Check transformation matrix computation
-- Adjust `delta` parameter for circle offset
+# Find correct port
+python pydobot_port.py
+```
 
-## Future Enhancements
+### Camera Not Found
 
-- Support for multiple maze sizes
-- Dynamic obstacle avoidance
-- Real-time path adjustment
-- Support for additional marker colors
-- Multi-robot coordination
-- Web-based control interface
+```bash
+# List available cameras
+v4l2-ctl --list-devices  # Linux
+python opencam.py  # Will show available indices
+```
+
+### Poor Maze Detection
+
+- Ensure good lighting (no shadows)
+- Position camera perpendicular to maze
+- Use high-contrast maze (black walls, white paths)
+- Adjust `threshold` values in `maze_extraction.py`
+
+### Calibration Drift
+
+- Recalibrate homography if robot movements are inaccurate
+- Ensure ChArUco board is flat and fully visible
+- Delete `homography_matrix.pkl` to force recalibration
+
+## Safety Notes
+
+⚠️ **Robot Safety:**
+- Always supervise robot operation
+- Keep workspace clear of obstacles
+- Emergency stop: Unplug Dobot immediately if needed
+- Default Z-travel height (60mm) prevents collisions during moves
+
+## Project Structure
+
+```
+├── run_maze_simulation_final.py    # Main orchestration script
+├── agentic_module/
+│   └── gemini_agent.py             # Gemini vision API interface
+├── maze_extraction/
+│   └── maze_extraction.py          # Object detection & segmentation
+├── path_planning/
+│   └── solve_maze.py               # A* pathfinding
+├── dobot_movement/
+│   ├── homography_dobot.py         # Coordinate transformation
+│   ├── homography_standalone.py    # Calibration script
+│   └── pydobot_port.py             # Dobot connection utilities
+├── opencv_module/
+│   ├── opencam.py                  # Camera capture
+│   └── charuco_markers.py          # ChArUco detection
+└── models/
+    └── sam2_b.pt                   # SAM model weights
+```
+
+## Credits
+
+**Models Used:**
+- [Grounding DINO](https://github.com/IDEA-Research/GroundingDINO) - Zero-shot object detection
+- [SAM](https://github.com/facebookresearch/segment-anything) - Image segmentation
+- [Gemini 2.5 Flash](https://deepmind.google/technologies/gemini/) - Vision language model
+
+**Libraries:**
+- OpenCV - Computer vision
+- PyDobot - Robot control
+- Ultralytics - SAM integration
+- Transformers - Grounding DINO
 
 ## License
 
 [Specify your license here]
 
-## Contributors
+## Future Enhancements
 
-[Add contributor information]
-
-## Acknowledgments
-
-- Ultralytics for SAM2 implementation
-- IDEA Research for GroundingDINO
-- Google for Gemini Vision API
-- Dobot for robotic arm SDK
+- [ ] Real-time path visualization on camera feed
+- [ ] Support for multiple maze solutions
+- [ ] Obstacle avoidance during execution
+- [ ] Web interface for remote operation
+- [ ] Dynamic replanning if obstacles detected
