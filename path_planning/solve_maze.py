@@ -23,7 +23,8 @@ def remove_circles(binary_maze, circle_bboxes):
 
     return binary_maze
 
-def astar(maze, start, goal, clearance_px=40, alpha=12.0, p=2.0, flag=False):
+
+def astar(maze, start, goal, clearance_px=45.0, alpha=12.0, p=2.0, flag=False):
     h, w = maze.shape
     
     # Ensure start and goal are walkable
@@ -52,17 +53,7 @@ def astar(maze, start, goal, clearance_px=40, alpha=12.0, p=2.0, flag=False):
     else:
         penalty = np.zeros_like(D, dtype=np.float32)
 
-    # if flag:
-    #     ylim1 = min(start[0], goal[0])
-    #     ylim2 = max(start[0], goal[0])
-    #     xlim1 = 0
-    #     xlim2 = w
-    # else:
-    #     xlim1 = min(start[1], goal[1])
-    #     xlim2 = max(start[1], goal[1])
-    #     ylim1=0
-    #     ylim2=h
-    
+   
     while open_set:
         _, current = heappop(open_set)
         
@@ -72,7 +63,9 @@ def astar(maze, start, goal, clearance_px=40, alpha=12.0, p=2.0, flag=False):
                 path.append(current)
                 current = came_from[current]
             path.append(start)
-            return path[::-1]
+            path = path[::-1]
+            print("path length", len(path))
+            return path
         
         for dy, dx in [(-1,0), (1,0), (0,-1), (0,1)]:
             ny, nx = current[0] + dy, current[1] + dx
@@ -85,11 +78,13 @@ def astar(maze, start, goal, clearance_px=40, alpha=12.0, p=2.0, flag=False):
                 tentative_g = g_score[current] + step_cost
                 
                 if neighbor not in g_score or tentative_g < g_score[neighbor]:
+
                     came_from[neighbor] = current
                     g_score[neighbor] = tentative_g
                     f_score[neighbor] = tentative_g + heuristic(neighbor, goal)
                     heappush(open_set, (f_score[neighbor], neighbor))
-    
+                    prev = current
+
     return None
 
 

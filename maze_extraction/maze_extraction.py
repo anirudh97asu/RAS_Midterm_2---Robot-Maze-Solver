@@ -70,8 +70,6 @@ class MazeExtraction:
                 boxes = [[round(x, 2) for x in box.tolist()] for box in bboxes]
             
         return boxes
-    
-    import numpy as np
 
     def is_box_inside_mask(self, bbox, mask):
         """
@@ -79,6 +77,7 @@ class MazeExtraction:
         bbox: [x1, y1, x2, y2] or [x, y, width, height]
         mask: 2D binary array (True/1 for valid region)
         """
+        bool_ = False
 
         mask = (mask * 255).astype(np.uint8)
 
@@ -86,9 +85,21 @@ class MazeExtraction:
         
         # Extract mask region corresponding to bbox
         mask_region = mask[int(y1):int(y2), int(x1):int(x2)]
+
+        # cv2.imshow("mask_bbox_region_circle", mask_region)
+        # cv2.waitKey(0)
+        # cv2.destroyAllWindows()
         
+        white_pixels = np.sum(mask_region == 255)
+        total_pixels = mask_region.size
+        ratio = white_pixels / total_pixels
+        THRESHOLD = 0.9
         # Check if all pixels in region are True/1
-        return np.all(mask_region)
+
+        if ratio >= THRESHOLD and (y2-y1) / mask.shape[0] < 0.25:
+            bool_=True
+        
+        return bool_
 
     def get_sam_masks(self, image, bounding_box):
         
@@ -112,6 +123,9 @@ class MazeExtraction:
         # Find contours
         mask_uint8 = (mask * 255).astype(np.uint8)
 
+        # cv2.imshow("mask", mask_uint8)
+        # cv2.waitKey(0)
+        # cv2.destroyAllWindows()
         contours, _ = cv2.findContours(mask_uint8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         
         if len(contours) == 0:
@@ -122,6 +136,15 @@ class MazeExtraction:
         
         # Get rotated bounding box
         rect = cv2.minAreaRect(contour)
+        x, y, w, h = cv2.boundingRect(contour)
+
+        # Compare areas
+        rotated_area = rect[1][0] * rect[1][1]
+        axis_aligned_area = w * h
+
+        # If areas are very similar, rotation is not needed
+        area_ratio = rotated_area / axis_aligned_area
+        needs_rotation = area_ratio < 0.95  # If rotated rect is significantly tighter
         angle = rect[2]
         box = cv2.boxPoints(rect)
         src = self.order_points(box.astype(np.float32)) 
@@ -133,7 +156,7 @@ class MazeExtraction:
         # Check if image needs rotation
         # minAreaRect returns angle in range [-90, 0)
         # If angle is close to 0 or -90, the image is approximately axis-aligned
-        needs_rotation = not (abs(angle) < ROTATION_THRESHOLD or abs(angle + 90) < ROTATION_THRESHOLD)
+        #needs_rotation = not (abs(angle) < ROTATION_THRESHOLD or abs(angle + 90) < ROTATION_THRESHOLD)
         
         print(f"Detected angle: {angle:.2f}°, Needs rotation: {needs_rotation}")
         
@@ -245,7 +268,7 @@ class MazeExtraction:
 
             draw = img.copy()
 
-            circle_result = self.predict(image=img, text_labels=[["circles coloured"]])
+            circle_result = self.predict(image=img, text_labels=[["color circles"]])
             print("circle_bboxes", circle_result[0]["boxes"])
             circle_bboxes = self.get_object_bounding_box(circle_result, label="colored_circle")
             #drawn_circ, circle_bboxes = get_circle_bbox(img)
@@ -271,11 +294,11 @@ if __name__ == "__main__":
 
     maze_extractor = MazeExtraction()
 
-    image_path = r"/home/anirudh97/Downloads/midterm_2/reqd_frames/frame_1.png"
+    image_path = r"/home/anirudh97/Downloads/midterm_2/frame.png"
 
     # img = cv2.imread(image_path)
     # new_img = cv2.resize(img, (640, 480))
     # cv2.imwrite("/home/anirudh97/Downloads/midterm_2/opencv_module/imgs_to_test/maze_testcase_final.png",new_img)
 
-    maze_extractor.run_extraction(image_path)
+    print(maze_extractor.run_extraction(image_path))
     
