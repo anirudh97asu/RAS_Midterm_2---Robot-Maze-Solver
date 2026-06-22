@@ -15,10 +15,6 @@ This project combines computer vision, path planning, and robotic control to:
 
 https://github.com/user-attachments/assets/5f2fffa3-525d-492a-abcf-6656e2d118e6
 
-
-
-> 📹 *Demo video coming soon — watch the Dobot arm autonomously detect, solve, and trace a maze in real time.*
-
 ## System Architecture
 
 ```
