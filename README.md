@@ -11,6 +11,14 @@ This project combines computer vision, path planning, and robotic control to:
 4. Transform pixel coordinates to real-world robot coordinates via homography
 5. Command the Dobot arm to physically trace the solution path
 
+## 🎬 Demo
+
+https://github.com/user-attachments/assets/5f2fffa3-525d-492a-abcf-6656e2d118e6
+
+
+
+> 📹 *Demo video coming soon — watch the Dobot arm autonomously detect, solve, and trace a maze in real time.*
+
 ## System Architecture
 
 ```
